@@ -1,10 +1,10 @@
 const std = @import("std");
 const Io = std.Io;
-const raytracer = @import("core/raytracer.zig");
+const raytracer = @import("raytracer.zig");
 
 pub fn main(init: std.process.Init) !void {
-    const img_height = 200;
-    const img_width = 100;
+    const img_height = 100;
+    const img_width = 200;
 
     // This is appropriate for anything that lives as long as the process.
     const arena: std.mem.Allocator = init.arena.allocator();
