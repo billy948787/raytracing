@@ -6,7 +6,45 @@ const std = @import("std");
 // for defining build steps and express dependencies between them, allowing the
 // build runner to parallelize the build automatically (and the cache system to
 // know when a step doesn't need to be re-run).
-pub fn build(b: *std.Build) void {
+pub fn build(b: *std.Build) !void {
+    // iterate files in src/object to automatically generate Object dispatch union
+    const object_dir = try std.Io.Dir.openDir(std.Io.Dir.cwd(), b.*.graph.io, "src/object", .{ .iterate = true });
+    defer object_dir.close(b.*.graph.io);
+
+    var object_dir_walker = try object_dir.walk(b.*.allocator);
+    defer object_dir_walker.deinit();
+
+    var object_files = try std.ArrayList([]const u8).initCapacity(b.allocator, 10);
+
+    while (try object_dir_walker.next(b.*.graph.io)) |entry| {
+        if (entry.kind != .file) continue;
+
+        if (!std.mem.endsWith(u8, entry.basename, ".zig")) continue;
+        if (std.mem.eql(u8, entry.basename, "object.zig")) continue;
+        if (std.mem.eql(u8, entry.basename, "object_types.zig")) continue;
+        if (std.mem.eql(u8, entry.basename, "hit_record.zig")) continue;
+        try object_files.append(b.allocator, try b.allocator.dupe(u8, entry.basename));
+    }
+
+    const object_types_file = try std.Io.Dir.cwd().createFile(b.*.graph.io, "src/object/object_types.zig", .{});
+    defer object_types_file.close(b.*.graph.io);
+    var object_types_file_writer = object_types_file.writer(
+        b.*.graph.io,
+        &.{},
+    );
+
+    const object_types_writer = &object_types_file_writer.interface;
+
+    try object_types_writer.print("pub const modules = [_]type{{\n", .{});
+
+    for (object_files.items) |file_name| {
+        try object_types_writer.print("    @import(\"{s}\"),\n", .{file_name});
+    }
+
+    try object_types_writer.print("}};", .{});
+
+    try object_types_writer.flush();
+
     // Standard target options allow the person running `zig build` to choose
     // what target to build for. Here we do not override the defaults, which
     // means any target is allowed, and the default is native. Other options

@@ -14,9 +14,6 @@ pub fn main(init: std.process.Init) !void {
 
     const output_file = try std.Io.Dir.createFile(std.Io.Dir.cwd(), io, "test.ppm", .{});
 
-    // Stdout is for the actual output of your application, for example if you
-    // are implementing gzip, then only the compressed bytes should be sent to
-    // stdout, not any debugging messages.
     var stdout_buffer: [1024]u8 = undefined;
     var stdout_file_writer: Io.File.Writer = .init(output_file, io, &stdout_buffer);
     const stdout_writer = &stdout_file_writer.interface;

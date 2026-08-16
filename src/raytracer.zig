@@ -3,6 +3,8 @@ const vec3 = @import("vec3.zig");
 const Color = @import("color.zig").Color;
 const Point = @import("point.zig").Point;
 const Ray = @import("ray.zig").Ray;
+const Sphere = @import("object/sphere.zig").Type;
+const Object = @import("object/object.zig").Object;
 
 pub const RayTracer = struct {
     allocator: std.mem.Allocator,
@@ -13,8 +15,8 @@ pub const RayTracer = struct {
     viewport_width: f64,
     viewport_u: vec3.Vec3F,
     viewport_v: vec3.Vec3F,
-    viewport_pixel_u: vec3.Vec3F,
-    viewport_pixel_v: vec3.Vec3F,
+    viewport_pixel_delta_u: vec3.Vec3F,
+    viewport_pixel_delta_v: vec3.Vec3F,
     viewport_top_left: Point,
     pixel00: Point,
     camera_center: Point,
@@ -38,12 +40,12 @@ pub const RayTracer = struct {
             0,
         };
 
-        const viewport_pixel_u: vec3.Vec3F = vec3.div_scalar(viewport_u, @as(f64, @floatFromInt(img_width)));
-        const viewport_pixel_v: vec3.Vec3F = vec3.div_scalar(viewport_v, @as(f64, @floatFromInt(img_height)));
+        const viewport_pixel_delta_u: vec3.Vec3F = vec3.div_scalar(viewport_u, @as(f64, @floatFromInt(img_width)));
+        const viewport_pixel_delta_v: vec3.Vec3F = vec3.div_scalar(viewport_v, @as(f64, @floatFromInt(img_height)));
 
-        const viewport_top_left: Point = .{ .pos = camera_center.pos + vec3.Vec3F{ 0, 0, -focal_length } + vec3.div_scalar(-viewport_u, 2.0) + vec3.div_scalar(-viewport_pixel_v, 2.0) };
+        const viewport_top_left: Point = .{ .pos = camera_center.pos + vec3.Vec3F{ 0, 0, -focal_length } + vec3.div_scalar(-viewport_u, 2.0) + vec3.div_scalar(-viewport_v, 2.0) };
 
-        const pixel00_location: Point = viewport_top_left;
+        const pixel00_location: Point = .{ .pos = viewport_top_left.pos + vec3.mul_scalar(viewport_pixel_delta_u + viewport_pixel_delta_v, 0.5) };
 
         return RayTracer{
             .allocator = allocator,
@@ -54,8 +56,8 @@ pub const RayTracer = struct {
             .viewport_width = viewport_width,
             .viewport_u = viewport_u,
             .viewport_v = viewport_v,
-            .viewport_pixel_u = viewport_pixel_u,
-            .viewport_pixel_v = viewport_pixel_v,
+            .viewport_pixel_delta_u = viewport_pixel_delta_u,
+            .viewport_pixel_delta_v = viewport_pixel_delta_v,
             .viewport_top_left = viewport_top_left,
             .pixel00 = pixel00_location,
             .camera_center = camera_center,
@@ -66,23 +68,13 @@ pub const RayTracer = struct {
     pub fn raytrace(self: *Self) !void {
         for (0..self.img_height) |row| {
             for (0..self.img_width) |col| {
-                const pixel_center: Point = .{ .pos = self.pixel00.pos + vec3.mul_scalar(self.viewport_pixel_u, @as(f64, @floatFromInt(col))) + vec3.mul_scalar(self.viewport_pixel_v, @as(f64, @floatFromInt(row))) };
+                const pixel_center: Point = .{ .pos = self.pixel00.pos + vec3.mul_scalar(self.viewport_pixel_delta_u, @as(f64, @floatFromInt(col))) + vec3.mul_scalar(self.viewport_pixel_delta_v, @as(f64, @floatFromInt(row))) };
                 const ray: Ray = .{ .origin = self.camera_center.pos, .direction = pixel_center.pos - self.camera_center.pos };
 
-                const pixel_color = self.get_ray_color(ray);
+                const pixel_color = get_ray_color(ray);
                 self.data_array_list.insertAssumeCapacity(row * self.img_width + col, pixel_color);
             }
         }
-    }
-
-    fn get_ray_color(_: *const Self, ray: Ray) Color {
-        const unit_direction = vec3.unit_vector(ray.direction);
-
-        const a = (unit_direction[1] + 1.0) * 0.5;
-
-        // std.debug.print("{d}", .{a});
-
-        return Color.from_vec3f(vec3.mul_scalar(vec3.Vec3F{ 1.0, 1.0, 1.0 }, (1.0 - a)) + vec3.mul_scalar(vec3.Vec3F{ 0.5, 0.7, 1.0 }, (a)));
     }
 
     pub fn write(self: *Self, writer: *std.Io.Writer) !void {
@@ -93,3 +85,25 @@ pub const RayTracer = struct {
         }
     }
 };
+fn get_ray_color(ray: Ray) Color {
+    const unit_direction = vec3.unit_vector(ray.direction);
+
+    const sphere: Object = Object.init(Sphere{
+        .center = .{
+            .pos = .{ 0, 0, -1 },
+        },
+        .radius = 0.5,
+    });
+
+    const hit_result = sphere.hit(0.0, 100, ray);
+
+    if (hit_result) |hit_record| {
+        return Color.from_vec3f(vec3.mul_scalar(vec3.plus_scalar(hit_record.normal, 1), 0.5));
+    }
+
+    const a = (unit_direction[1] + 1.0) * 0.5;
+
+    // std.debug.print("{d}", .{a});
+
+    return Color.from_vec3f(vec3.mul_scalar(vec3.Vec3F{ 1.0, 1.0, 1.0 }, (1.0 - a)) + vec3.mul_scalar(vec3.Vec3F{ 0.5, 0.7, 1.0 }, (a)));
+}

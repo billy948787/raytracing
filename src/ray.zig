@@ -8,6 +8,6 @@ pub const Ray = struct {
     const Self = @This();
 
     pub fn at(self: *const Self, t: f64) Point {
-        return vec3.plus_scalar(self.origin, t);
+        return Point{ .pos = self.origin + vec3.mul_scalar(self.direction, t) };
     }
 };
