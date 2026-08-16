@@ -3,8 +3,8 @@ const Io = std.Io;
 const raytracer = @import("raytracer.zig");
 
 pub fn main(init: std.process.Init) !void {
-    const img_height = 100;
-    const img_width = 200;
+    const img_height = 1440;
+    const img_width = 2560;
 
     // This is appropriate for anything that lives as long as the process.
     const arena: std.mem.Allocator = init.arena.allocator();
@@ -22,7 +22,7 @@ pub fn main(init: std.process.Init) !void {
     try stdout_writer.print("{d} {d}\n", .{ img_width, img_height });
     try stdout_writer.print("255\n", .{});
 
-    var tracer = try raytracer.RayTracer.init(arena, img_height, img_width);
+    var tracer = try raytracer.RayTracer.init(io, arena, img_height, img_width);
 
     try tracer.raytrace();
 

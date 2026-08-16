@@ -4,6 +4,8 @@ pub const Vec3I = @Vector(3, i32);
 pub const Vec3U = @Vector(3, u32);
 pub const Vec3F = @Vector(3, f64);
 
+var prng: std.Random.DefaultPrng = .init(42);
+
 fn format(Vec: type) @Fn(&[_]type{ Vec, *std.Io.Writer }, &[_]std.builtin.Type.Fn.Param.Attributes{ .{}, .{} }, std.Io.Writer.Error!void, .{}) {
     const inner_struct = struct {
         fn inner(vec: Vec, writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -30,14 +32,14 @@ pub fn length(u: anytype) @TypeOf(u[0]) {
 }
 
 pub fn length_squared(u: anytype) @TypeOf(u[0]) {
-    return u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+    return dot(u, u);
 }
 
 pub fn cross(u: anytype, v: anytype) @TypeOf(u) {
-    return @TypeOf(u[0]){
-        u[1] * v[1] - u[2] * v[2],
-        u[2] * v[2] - u[0] * v[0],
-        u[0] * v[0] - u[1] * v[1],
+    return .{
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
     };
 }
 
@@ -61,6 +63,13 @@ pub fn mul_scalar(u: anytype, scalar: anytype) @TypeOf(u) {
         .int, .float, .comptime_int, .comptime_float => {},
         else => @compileError("scalar must be int or float"),
     }
+    if (@typeInfo(@TypeOf(u[0])) != .float) {
+        var result_u = u;
+        inline for (0..3) |i| {
+            result_u[i] = @intFromFloat(@as(f64, @floatFromInt(result_u[i])) * scalar);
+        }
+        return result_u;
+    }
     return u * @as(@TypeOf(u), @splat(scalar));
 }
 pub fn div_scalar(u: anytype, scalar: anytype) @TypeOf(u) {
@@ -68,5 +77,35 @@ pub fn div_scalar(u: anytype, scalar: anytype) @TypeOf(u) {
         .int, .float, .comptime_int, .comptime_float => {},
         else => @compileError("scalar must be int or float"),
     }
+    if (@typeInfo(@TypeOf(u[0])) != .float) {
+        var result_u = u;
+        inline for (0..3) |i| {
+            result_u[i] = @intFromFloat(@as(f64, @floatFromInt(result_u[i])) / scalar);
+        }
+        return result_u;
+    }
+
     return u / @as(@TypeOf(u), @splat(scalar));
+}
+
+pub fn random_vec(T: type) @Vector(3, T) {
+    var result: @Vector(3, T) = undefined;
+
+    switch (@typeInfo(T)) {
+        .int => {
+            inline for (0..3) |i| {
+                result[i] = prng.random().intRangeAtMost(T, -100000, 100000);
+            }
+        },
+        .float => {
+            inline for (0..3) |i| {
+                result[i] = prng.random().float(T) * 2.0 - 1.0;
+            }
+        },
+        else => {
+            @compileError("unsupport type");
+        },
+    }
+
+    return unit_vector(result);
 }

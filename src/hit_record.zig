@@ -5,4 +5,5 @@ pub const HitRecord = struct {
     point: Point,
     normal: vec3.Vec3F,
     t: f64,
+    is_front_face: bool,
 };
