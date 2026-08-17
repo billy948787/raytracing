@@ -6,8 +6,11 @@ const Ray = @import("ray.zig").Ray;
 const Sphere = @import("object/sphere.zig").Type;
 const Object = @import("object/object.zig").Object;
 const Scene = @import("scene.zig").Scene;
-
-const RAY_DEPTH_SIZE: usize = 100;
+const Metal = @import("material/metal.zig").Type;
+const Diffuse = @import("material/diffuse.zig").Type;
+const Material = @import("material/material.zig").Material;
+const RAY_DEPTH_SIZE: usize = 10;
+const RAY_PER_PIXEL: usize = 100;
 
 pub const RayTracer = struct {
     io: std.Io,
@@ -60,6 +63,29 @@ pub const RayTracer = struct {
                 .pos = .{ 0, 0, -1 },
             },
             .radius = 0.5,
+            .material = Material.init(
+                Diffuse{ .albedo = .{ 0.1, 0.1, 1 } },
+            ),
+        }));
+
+        try scene.add_object(Object.init(Sphere{
+            .center = .{
+                .pos = .{ 1.5, 0, -1 },
+            },
+            .radius = 0.5,
+            .material = Material.init(
+                Metal{ .albedo = .{ 0.8, 0.6, 0.2 } },
+            ),
+        }));
+
+        try scene.add_object(Object.init(Sphere{
+            .center = .{
+                .pos = .{ -1.5, 0, -1 },
+            },
+            .radius = 0.5,
+            .material = Material.init(
+                Metal{ .albedo = .{ 0.8, 0.8, 0.8 } },
+            ),
         }));
 
         try scene.add_object(Object.init(Sphere{
@@ -67,6 +93,9 @@ pub const RayTracer = struct {
                 .pos = .{ 0, -1000.5, -1 },
             },
             .radius = 1000,
+            .material = Material.init(
+                Diffuse{ .albedo = .{ 0.1, 1, 0.1 } },
+            ),
         }));
 
         var data_array_list = try std.ArrayList(Color).initCapacity(allocator, img_height * img_width);
@@ -98,7 +127,9 @@ pub const RayTracer = struct {
     }
 
     pub fn raytrace(self: *Self) !void {
-        const chunk_size: usize = 10;
+        // const cpu_core_num = try std.Thread.getCpuCount();
+
+        const chunk_size: usize = 2;
         var row: usize = 0;
 
         // for (0..self.img_height) |row| {
@@ -130,7 +161,7 @@ pub const RayTracer = struct {
         for (start_row..end_row) |i| {
             for (0..self.img_width) |j| {
                 var total_color: vec3.Vec3U = .{ 0, 0, 0 };
-                for (0..100) |_| {
+                for (0..RAY_PER_PIXEL) |_| {
                     const pixel_center: Point = .{ .pos = self.pixel00.pos + vec3.mul_scalar(self.viewport_pixel_delta_u, @as(f64, @floatFromInt(j))) + vec3.mul_scalar(self.viewport_pixel_delta_v, @as(f64, @floatFromInt(i))) };
                     const ray: Ray = .{ .origin = self.camera_center, .direction = pixel_center.pos - self.camera_center.pos };
 
@@ -149,27 +180,21 @@ pub const RayTracer = struct {
         if (stack_depth == 0) return Color{ .data = .{ 0, 0, 0 } };
 
         const unit_direction = vec3.unit_vector(ray.direction);
-        var result_color: ?Color = null;
 
         const a = (unit_direction[1] + 1.0) * 0.5;
 
         // std.debug.print("{d}", .{a});
         if (self.scene.hit(ray)) |hit_record| {
-            const next_direction = blk: {
-                const random_direction = vec3.random_vec(f64);
+            if (hit_record.material.scatter(ray, hit_record)) |scatter_result| {
+                var next_color = self.get_ray_color(scatter_result.ray, stack_depth - 1);
+                _ = next_color.mul_vec3f(scatter_result.attenuation);
 
-                if (vec3.dot(random_direction, hit_record.normal) > 0) break :blk random_direction;
-                break :blk -random_direction;
-            };
-            const next_ray: Ray = .{ .direction = next_direction, .origin = hit_record.point };
+                return next_color;
+            }
 
-            result_color = Color{ .data = vec3.mul_scalar(self.get_ray_color(next_ray, stack_depth - 1).data, 0.5) };
+            return Color{ .data = .{ 0, 0, 0 } };
         }
 
-        if (result_color == null) {
-            result_color = Color.from_vec3f(vec3.mul_scalar(vec3.Vec3F{ 1.0, 1.0, 1.0 }, (1.0 - a)) + vec3.mul_scalar(vec3.Vec3F{ 0.5, 0.7, 1.0 }, (a)));
-        }
-
-        return result_color.?;
+        return Color.from_vec3f(vec3.mul_scalar(vec3.Vec3F{ 1.0, 1.0, 1.0 }, (1.0 - a)) + vec3.mul_scalar(vec3.Vec3F{ 0.5, 0.7, 1.0 }, (a)));
     }
 };

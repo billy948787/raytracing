@@ -4,10 +4,12 @@ const HitRecord = @import("../hit_record.zig").HitRecord;
 const vec3 = @import("../vec3.zig");
 const std = @import("std");
 const object_types = @import("object_types");
+const Material = @import("../material/material.zig").Material;
 
 pub const Type = struct {
     center: Point,
     radius: f64,
+    material: Material,
 };
 
 pub fn hit(sphere: Type, ray_t_min: f64, ray_t_max: f64, ray: Ray) ?HitRecord {
@@ -47,5 +49,6 @@ pub fn hit(sphere: Type, ray_t_min: f64, ray_t_max: f64, ray: Ray) ?HitRecord {
         .point = hit_point,
         .t = t,
         .is_front_face = is_front_face,
+        .material = sphere.material,
     };
 }

@@ -12,4 +12,11 @@ pub const Color = struct {
             @intFromFloat(@as(f64, 255.0) * u[2]),
         } };
     }
+
+    pub fn mul_vec3f(self: *Self, vec3f: vec3.Vec3F) *Self {
+        inline for (0..3) |i| {
+            self.data[i] = @intFromFloat(@as(f64, @floatFromInt(self.data[i])) * vec3f[i]);
+        }
+        return self;
+    }
 };

@@ -1,5 +1,5 @@
 const std = @import("std");
-
+const generate_types = @import("build/generate_types.zig");
 // Although this function looks imperative, it does not perform the build
 // directly and instead it mutates the build graph (`b`) that will be then
 // executed by an external runner. The functions in `std.Build` implement a DSL
@@ -7,44 +7,24 @@ const std = @import("std");
 // build runner to parallelize the build automatically (and the cache system to
 // know when a step doesn't need to be re-run).
 pub fn build(b: *std.Build) !void {
-    // iterate files in src/object to automatically generate Object dispatch union
-    const object_dir = try std.Io.Dir.openDir(std.Io.Dir.cwd(), b.*.graph.io, "src/object", .{ .iterate = true });
-    defer object_dir.close(b.*.graph.io);
+    try generate_types.generate(b, .{
+        .source_dir = "src/object",
+        .output_file = "src/object/object_types.zig",
+        .exclude = &.{
+            "object.zig",
+            "object_types.zig",
+        },
+    });
 
-    var object_dir_walker = try object_dir.walk(b.*.allocator);
-    defer object_dir_walker.deinit();
-
-    var object_files = try std.ArrayList([]const u8).initCapacity(b.allocator, 10);
-
-    while (try object_dir_walker.next(b.*.graph.io)) |entry| {
-        if (entry.kind != .file) continue;
-
-        if (!std.mem.endsWith(u8, entry.basename, ".zig")) continue;
-        if (std.mem.eql(u8, entry.basename, "object.zig")) continue;
-        if (std.mem.eql(u8, entry.basename, "object_types.zig")) continue;
-        if (std.mem.eql(u8, entry.basename, "hit_record.zig")) continue;
-        try object_files.append(b.allocator, try b.allocator.dupe(u8, entry.basename));
-    }
-
-    const object_types_file = try std.Io.Dir.cwd().createFile(b.*.graph.io, "src/object/object_types.zig", .{});
-    defer object_types_file.close(b.*.graph.io);
-    var object_types_file_writer = object_types_file.writer(
-        b.*.graph.io,
-        &.{},
-    );
-
-    const object_types_writer = &object_types_file_writer.interface;
-
-    try object_types_writer.print("pub const modules = [_]type{{\n", .{});
-
-    for (object_files.items) |file_name| {
-        try object_types_writer.print("    @import(\"{s}\"),\n", .{file_name});
-    }
-
-    try object_types_writer.print("}};", .{});
-
-    try object_types_writer.flush();
-
+    try generate_types.generate(b, .{
+        .source_dir = "src/material",
+        .output_file = "src/material/material_types.zig",
+        .exclude = &.{
+            "material.zig",
+            "material_types.zig",
+            "scatter_result.zig",
+        },
+    });
     // Standard target options allow the person running `zig build` to choose
     // what target to build for. Here we do not override the defaults, which
     // means any target is allowed, and the default is native. Other options
@@ -71,6 +51,11 @@ pub fn build(b: *std.Build) !void {
         }),
     });
 
+    const release_mode_exe = b.addExecutable(.{ .name = "raytracer", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = .ReleaseFast,
+    }) });
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default
     // step). By default the install prefix is `zig-out/` but can be overridden
@@ -83,6 +68,7 @@ pub fn build(b: *std.Build) !void {
     // For a top level step to actually do something, it must depend on other
     // steps (e.g. a Run step, as we will see in a moment).
     const run_step = b.step("run", "Run the app");
+    const run_step_release = b.step("schnell", "Run in release mode");
 
     // This creates a RunArtifact step in the build graph. A RunArtifact step
     // invokes an executable compiled by Zig. Steps will only be executed by the
@@ -91,15 +77,19 @@ pub fn build(b: *std.Build) !void {
     // how this Run step will be executed. In our case we want to run it when
     // the user runs `zig build run`, so we create a dependency link.
     const run_cmd = b.addRunArtifact(exe);
+    const run_release_cmd = b.addRunArtifact(release_mode_exe);
     run_step.dependOn(&run_cmd.step);
+    run_step_release.dependOn(&run_release_cmd.step);
 
     // By making the run step depend on the default step, it will be run from the
     // installation directory rather than directly from within the cache directory.
     run_cmd.step.dependOn(b.getInstallStep());
+    run_release_cmd.step.dependOn(b.getInstallStep());
 
     // This allows the user to pass arguments to the application in the build
     // command itself, like this: `zig build run -- arg1 arg2 etc`
     if (b.args) |args| {
         run_cmd.addArgs(args);
+        run_release_cmd.addArgs(args);
     }
 }
