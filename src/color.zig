@@ -13,10 +13,12 @@ pub const Color = struct {
         } };
     }
 
-    pub fn mul_vec3f(self: *Self, vec3f: vec3.Vec3F) *Self {
+    pub fn mul_vec3f(color: Color, vec3f: vec3.Vec3F) Color {
+        var result_color: Color = color;
+
         inline for (0..3) |i| {
-            self.data[i] = @intFromFloat(@as(f64, @floatFromInt(self.data[i])) * vec3f[i]);
+            result_color.data[i] = @intFromFloat(@as(f64, @floatFromInt(result_color.data[i])) * vec3f[i]);
         }
-        return self;
+        return result_color;
     }
 };

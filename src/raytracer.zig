@@ -84,7 +84,7 @@ pub const RayTracer = struct {
             },
             .radius = 0.5,
             .material = Material.init(
-                Metal{ .albedo = .{ 0.8, 0.8, 0.8 } },
+                Metal{ .albedo = .{ 1, 1, 1 } },
             ),
         }));
 
@@ -186,10 +186,7 @@ pub const RayTracer = struct {
         // std.debug.print("{d}", .{a});
         if (self.scene.hit(ray)) |hit_record| {
             if (hit_record.material.scatter(ray, hit_record)) |scatter_result| {
-                var next_color = self.get_ray_color(scatter_result.ray, stack_depth - 1);
-                _ = next_color.mul_vec3f(scatter_result.attenuation);
-
-                return next_color;
+                return Color.mul_vec3f(self.get_ray_color(scatter_result.ray, stack_depth - 1), scatter_result.attenuation);
             }
 
             return Color{ .data = .{ 0, 0, 0 } };
