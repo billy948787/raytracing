@@ -1,5 +1,6 @@
 const std = @import("std");
 const vec3 = @import("vec3.zig");
+const utils = @import("utils.zig");
 const Color = @import("color.zig").Color;
 const Point = @import("point.zig").Point;
 const Ray = @import("ray.zig").Ray;
@@ -8,6 +9,7 @@ const Object = @import("object/object.zig").Object;
 const Scene = @import("scene.zig").Scene;
 const Metal = @import("material/metal.zig").Type;
 const Diffuse = @import("material/diffuse.zig").Type;
+const Dielectric = @import("material/dielectric.zig").Type;
 const Material = @import("material/material.zig").Material;
 const RAY_DEPTH_SIZE: usize = 10;
 const RAY_PER_PIXEL: usize = 100;
@@ -70,29 +72,29 @@ pub const RayTracer = struct {
 
         try scene.add_object(Object.init(Sphere{
             .center = .{
-                .pos = .{ 1.5, 0, -1 },
+                .pos = .{ 1, 0, -1 },
             },
             .radius = 0.5,
             .material = Material.init(
-                Metal{ .albedo = .{ 0.8, 0.6, 0.2 } },
+                Dielectric{ .refraction_index = 1.0 / 1.33 },
             ),
         }));
 
         try scene.add_object(Object.init(Sphere{
             .center = .{
-                .pos = .{ -1.5, 0, -1 },
+                .pos = .{ -1, 0, -1 },
             },
             .radius = 0.5,
             .material = Material.init(
-                Metal{ .albedo = .{ 1, 1, 1 } },
+                Metal{ .albedo = .{ 0.8, 0.8, 0.8 } },
             ),
         }));
 
         try scene.add_object(Object.init(Sphere{
             .center = .{
-                .pos = .{ 0, -1000.5, -1 },
+                .pos = .{ 0, -100.5, -1 },
             },
-            .radius = 1000,
+            .radius = 100,
             .material = Material.init(
                 Diffuse{ .albedo = .{ 0.1, 1, 0.1 } },
             ),
@@ -162,7 +164,9 @@ pub const RayTracer = struct {
             for (0..self.img_width) |j| {
                 var total_color: vec3.Vec3U = .{ 0, 0, 0 };
                 for (0..RAY_PER_PIXEL) |_| {
-                    const pixel_center: Point = .{ .pos = self.pixel00.pos + vec3.mul_scalar(self.viewport_pixel_delta_u, @as(f64, @floatFromInt(j))) + vec3.mul_scalar(self.viewport_pixel_delta_v, @as(f64, @floatFromInt(i))) };
+                    const offset_x = utils.random_interval(f64, -0.5, 0.5);
+                    const offset_y = utils.random_interval(f64, -0.5, 0.5);
+                    const pixel_center: Point = .{ .pos = self.pixel00.pos + vec3.mul_scalar(self.viewport_pixel_delta_u, offset_x + @as(f64, @floatFromInt(j))) + vec3.mul_scalar(self.viewport_pixel_delta_v, offset_y + @as(f64, @floatFromInt(i))) };
                     const ray: Ray = .{ .origin = self.camera_center, .direction = pixel_center.pos - self.camera_center.pos };
 
                     const pixel_color = self.get_ray_color(ray, RAY_DEPTH_SIZE);

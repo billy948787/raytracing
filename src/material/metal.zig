@@ -8,13 +8,12 @@ pub const Type = struct {
 };
 
 pub fn scatter(
-    diffuse: Type,
+    metal: Type,
     ray_in: Ray,
     hit_record: HitRecord,
 ) ?ScatterResult {
-    const next_direction = ray_in.direction - vec3.mul_scalar(hit_record.normal, 2 * vec3.dot(ray_in.direction, hit_record.normal));
-
+    const next_direction = vec3.reflect(ray_in.direction, hit_record.normal);
     const next_ray: Ray = .{ .direction = next_direction, .origin = hit_record.point };
 
-    return ScatterResult{ .attenuation = diffuse.albedo, .ray = next_ray };
+    return ScatterResult{ .attenuation = metal.albedo, .ray = next_ray };
 }

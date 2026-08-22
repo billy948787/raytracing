@@ -109,3 +109,16 @@ pub fn random_vec(T: type) @Vector(3, T) {
 
     return unit_vector(result);
 }
+
+pub fn reflect(u: anytype, n: anytype) @TypeOf(u) {
+    return u - mul_scalar(n, 2 * dot(u, n));
+}
+
+pub fn refract(u: anytype, n: anytype, eta_over_eta_prime: f64) @TypeOf(u) {
+    const cos_theta = @min(dot(-u, n), 1.0);
+
+    const perpendicular = mul_scalar(u + mul_scalar(n, cos_theta), eta_over_eta_prime);
+    const parallel = mul_scalar(n, -std.math.sqrt(@abs(1.0 - length_squared(perpendicular))));
+
+    return perpendicular + parallel;
+}
